@@ -766,7 +766,7 @@ void findCallPrefix (const char *call, char prefix[MAX_PREF_LEN])
  */
 bool call2LL (const char *call, LatLong &ll)
 {
-        static char cty_page[] PROGMEM = "/cty/cty_wt_mod-ll.txt";
+        static char cty_page[] PROGMEM = "/cty/cty_wt_mod-ll-dxcc.txt";
         typedef struct {
             char call[MAX_SPOTCALL_LEN];                // mostly prefixes, a few calls; sorted ala strcmp
             float lat_d, lng_d;                         // +N +E degrees
@@ -817,7 +817,7 @@ bool call2LL (const char *call, LatLong &ll)
                     if (line_len == 0 || line[0] == '#')
                         continue;
 
-                    // crack
+                    // crack, ignoring the trailing DXCC column
                     if (sscanf (line, "%10s %f %f", cl.call, &cl.lat_d, &cl.lng_d) != 3) {
                         Serial.printf (_FX("CTY: %s bad format: %s\n"), cty_page, line);
                         goto out;

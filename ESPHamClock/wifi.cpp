@@ -5,7 +5,7 @@
 
 
 // host name and port of backend server
-const char *backend_host = "clearskyinstitute.com";
+const char *backend_host = "ohb.hamclock.app";
 int backend_port = 80;
 
 // IP where server thinks we came from

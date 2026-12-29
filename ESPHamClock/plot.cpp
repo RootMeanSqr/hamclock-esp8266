@@ -305,7 +305,7 @@ void plotWX (const SBox &box, uint16_t color, const WXInfo &wi)
 
     // humidity and pressure and optional pressure change symbol
 
-    if (wi.pressure_chg >= -1 && wi.pressure_chg <= 1) {
+    if (WXPRESSURE_OK(wi) && wi.pressure_chg >= -1 && wi.pressure_chg <= 1) {
 
         // include pressure change symbol
 
@@ -363,7 +363,9 @@ void plotWX (const SBox &box, uint16_t color, const WXInfo &wi)
         // no pressure change symbol
 
         selectFontStyle (LIGHT_FONT, SMALL_FONT);
-        if (useMetricUnits())
+        if (!WXPRESSURE_OK(wi))
+            snprintf (buf, sizeof(buf), _FX("%.0f%% RH"), wi.humidity_percent);
+        else if (useMetricUnits())
             snprintf (buf, sizeof(buf), _FX("%.0f%% %.0f hPa"), wi.humidity_percent, wi.pressure_hPa);
         else
             snprintf (buf, sizeof(buf), _FX("%.0f%% %.2f in"), wi.humidity_percent, wi.pressure_hPa/33.8639);

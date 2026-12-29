@@ -67,12 +67,15 @@ static void onProgressCB (int sofar, int total)
 /* return whether a new version is available.
  * if so pass back the name in new_ver[new_verl]
  * default no if error.
+ * N.B. this fork never offers an update: new versions are installed over USB and the backend has no ESP8266
+ *   binaries. We still make the query because its response header is how we learn remote_addr.
  */
 bool newVersionIsAvailable (char *new_ver, uint16_t new_verl)
 {
     WiFiClient v_client;
     char line[100];
-    bool found_newer = false;
+    (void) new_ver;
+    (void) new_verl;
 
     Serial.printf (_FX("%s/%s\n"), backend_host, _FX_helper(v_page));
     if (wifiOk() && v_client.connect (backend_host, backend_port)) {
@@ -101,8 +104,7 @@ bool newVersionIsAvailable (char *new_ver, uint16_t new_verl)
         bool new_rc = strstr (line, "rc");
         // Serial.printf (_FX("V %g >? %g\n"), new_v, this_v);
         if ((!this_rc && !new_rc && new_v > this_v) || (this_rc && (new_rc || new_v >= this_v))) {
-            found_newer = true;
-            strncpy (new_ver, line, new_verl);
+            Serial.printf (_FX("ignoring version %s: updates are disabled\n"), line);
         }
 
         // just log next few lines for debug
@@ -115,7 +117,8 @@ out:
     // finished with connection
     v_client.stop();
 
-    return (found_newer);
+    // never offer an update, see above
+    return (false);
 }
 
 /* ask and return whether to install the given (presumably newer) version.
