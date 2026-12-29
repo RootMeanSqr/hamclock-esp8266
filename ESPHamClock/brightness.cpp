@@ -62,6 +62,7 @@ const char *brb_names[BRB_N] = {
 #define PHOT_PIN        A0                      // Arduino name of analog pin with photo detector
 #define PHOT_MAX        1024                    // 10 bits including known range bug
 #define NO_TOL          20                      // Adc tolerance for no phot attached
+#define PHOT_NRETRY     10                      // consecutive good readings to accept phot after startup
 #define BPWM_BLEND      0.3F                    // fraction of new brightness to keep
 #define PHOT_BLEND      0.5F                    // fraction of new pwm to keep
 #define BPWM_COL        RA8875_WHITE            // brightness scale color
@@ -222,6 +223,42 @@ static void setDisplayBrightness(bool log)
     #endif
 }
 
+#if defined(_SUPPORT_PHOT)
+
+static bool found_photocell;                    // set if photocell is attached to PHOT_PIN
+
+/* return whether the given photocell value looks like one is really attached, ie, is at neither extreme
+ */
+static bool photocellOk (uint16_t value)
+{
+    return (value > NO_TOL && value < PHOT_MAX-NO_TOL);
+}
+
+/* called periodically while no light sensor is known in case a photocell was just too dark, or too bright,
+ * to be recognized at startup. Require several good readings in a row so noise on an open pin is ignored.
+ * N.B. do nothing if user is controlling brightness manually, that is only possible without a sensor.
+ */
+static void retryPhotocell()
+{
+    static uint8_t n_good;
+
+    if (brb_rotset & (1 << BRB_SHOW_BR)) {
+        n_good = 0;
+        return;
+    }
+
+    uint16_t raw_phot = PHOT_MAX - analogRead (PHOT_PIN);
+    if (!photocellOk (raw_phot))
+        n_good = 0;
+    else if (++n_good >= PHOT_NRETRY) {
+        found_phot = found_photocell = true;
+        Serial.printf (_FX("BR: phot %d found after startup\n"), raw_phot);
+    }
+}
+
+#endif // _SUPPORT_PHOT
+
+
 /* return current photo detector value, range [0..PHOT_MAX] increasing with brightness.
  * also set found_phot or found_ltr on first call.
  * try I2C else photocell if possible
@@ -271,7 +308,6 @@ static uint16_t readPhot()
     else {
 
         static bool tried_photocell;
-        static bool found_photocell;
 
         // adc increases when darker, we want increase when brighter
         uint16_t raw_phot = PHOT_MAX - analogRead (PHOT_PIN);
@@ -287,7 +323,7 @@ static uint16_t readPhot()
             tried_photocell = true;
 
             // consider found if value at neigher extreme
-            found_phot = found_photocell = new_phot > NO_TOL && new_phot < PHOT_MAX-NO_TOL;
+            found_phot = found_photocell = photocellOk (new_phot);
         }
 
         if (found_photocell) {
@@ -1002,6 +1038,12 @@ void followBrightness()
         // always check on/off first
         if (support_onoff)
             checkOnOffTimers();
+
+        #if defined(_SUPPORT_PHOT)
+            // keep looking for a light sensor if not found at startup
+            if (!found_phot)
+                retryPhotocell();
+        #endif
 
         // that's it if there is no light sensor or there is no control ability
         if (!found_phot || (!support_dim && !support_onoff))
