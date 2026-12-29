@@ -2485,6 +2485,7 @@ static bool setWiFiMapColor (WiFiClient &client, char line[], size_t line_len)
     scheduleNewPlot(PLOT_CH_POTA);
     scheduleNewPlot(PLOT_CH_SOTA);
     scheduleNewPlot(PLOT_CH_WWFF);
+    scheduleNewPlot(PLOT_CH_XOTA);
     if (brb_mode == BRB_SHOW_BEACONS)
         (void) drawNCDXFBox();
 
@@ -3058,7 +3059,7 @@ static bool setWiFiPane (WiFiClient &client, char line[], size_t line_len)
             // ok on PANE_0?
             if (pp == PANE_0 && tok_pc != PLOT_CH_ADIF && tok_pc != PLOT_CH_CONTESTS
                         && tok_pc != PLOT_CH_DXCLUSTER && tok_pc != PLOT_CH_POTA && tok_pc != PLOT_CH_SOTA
-                        && tok_pc != PLOT_CH_WWFF) {
+                        && tok_pc != PLOT_CH_WWFF && tok_pc != PLOT_CH_XOTA) {
                 strcpy (line, _FX("not supported on Pane 0"));
                 return (false);
             }
@@ -3862,7 +3863,7 @@ static const CmdTble command_table[] PROGMEM = {
     { "get_livespots.txt ", getWiFiLiveSpots,      "get live spots list" },
 #endif // _IS_UNIX
     { "get_livestats.txt ", getWiFiLiveStats,      "get live spots statistics" },
-    { "get_ontheair.txt ",  getWiFiOnTheAir,       "get POTA/SOTA/WWFF activators" },
+    { "get_ontheair.txt ",  getWiFiOnTheAir,       "get POTA/SOTA/WWFF/Other activators" },
     { "get_satellite.txt ", getWiFiSatellite,      "get current sat info" },
     { "get_satellites.txt ",getWiFiAllSatellites,  "get list of all sats" },
     { "get_sensors.txt ",   getWiFiSensorData,     "get sensor data" },
@@ -4266,7 +4267,7 @@ static bool runDemoChoice (DemoChoice choice, bool &slow, char msg[], size_t msg
             } else {
                 // select an appropriate choice for PANE_0
                 PlotChoice pc = PLOT_CH_NONE;
-                for (int i = 0; i < 6 && pc == PLOT_CH_NONE; i++) {
+                for (int i = 0; i < 7 && pc == PLOT_CH_NONE; i++) {
                     PlotChoice pc_new;
                     switch (i) {
                     case 0: pc_new = PLOT_CH_ADIF; break;
@@ -4274,7 +4275,8 @@ static bool runDemoChoice (DemoChoice choice, bool &slow, char msg[], size_t msg
                     case 2: pc_new = PLOT_CH_POTA; break;
                     case 3: pc_new = PLOT_CH_SOTA; break;
                     case 4: pc_new = PLOT_CH_WWFF; break;
-                    case 5: pc_new = PLOT_CH_DXCLUSTER; break;
+                    case 5: pc_new = PLOT_CH_XOTA; break;
+                    case 6: pc_new = PLOT_CH_DXCLUSTER; break;
                     }
                     if (plotChoiceIsAvailable(pc_new) && findPaneForChoice(pc_new) == PANE_NONE)
                         pc = pc_new;

@@ -1465,6 +1465,15 @@ void updateWiFi(void)
             }
             break;
 
+        case PLOT_CH_XOTA:
+            if (t0 >= next_update[pp]) { 
+                if (updateOnTheAir(box, ONTA_XOTA))
+                    next_update[pp] = nextPaneUpdate (pc, ONTA_INTERVAL);
+                else
+                    next_update[pp] = nextWiFiRetry(pc);
+            }
+            break;
+
         case PLOT_CH_ADIF:
             if (t0 >= next_update[pp]) {
                 updateADIF (box);

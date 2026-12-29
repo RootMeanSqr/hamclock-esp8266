@@ -1,4 +1,5 @@
-/* manage the On The Air activation Panes for POTA, SOTA and WWFF.
+/* manage the On The Air activation Panes for POTA, SOTA, WWFF and Other OTA.
+ * Other OTA combines several less active programs, each marked with the first letter of its name.
  */
 
 #include "HamClock.h"
@@ -16,6 +17,8 @@ const char *onta_names[ONTA_N] = {
 #define POTA_COLOR      RGB565(150,250,255)             // title and spot text color
 #define SOTA_COLOR      RGB565(250,0,0)                 // title and spot text color
 #define WWFF_COLOR      RGB565(100,255,100)             // title and spot text color
+#define XOTA_COLOR      RGB565(255,180,60)              // title and program letter color
+#define TAG_GAP         2                               // pixels either side of program letter
 #define COUNT_DY        32                              // dy of count
 #define START_DY        47                              // dy of first row
 #define ONTA_ROWDY      14                              // dy of each successive row
@@ -83,7 +86,7 @@ static const ONTASortInfo onta_sorts[ONTAS_N] = {
 
 // one ONTA state info
 typedef struct {
-    const char *prog;                           // project name, SOTA POTA etc, also matches org in page
+    const char *prog;                           // project name, SOTA POTA etc, also matches org in page except ONTA_XOTA
     const char *page;                           // PROGMEM page containing these spots
     uint16_t color;                             // title color
     uint8_t whoami;                             // one of ONTAProgram
@@ -96,7 +99,7 @@ typedef struct {
 
 // pages with spots. each has several programs in the same format, distinguished by org.
 static const char onta_page[] PROGMEM = "/ONTA/onta.txt";               // POTA and WWFF
-static const char xonta_page[] PROGMEM = "/ONTA/xonta_spots.txt";       // SOTA and others
+static const char xonta_page[] PROGMEM = "/ONTA/xonta_spots.txt";       // SOTA and Other OTA
 
 // current program states
 // N.B. must assign in same order as ONTAProgram
@@ -104,7 +107,12 @@ static ONTAState onta_state[ONTA_N] = {
     { onta_names[ONTA_POTA], onta_page, POTA_COLOR, ONTA_POTA, NV_ONTASPOTA, PLOT_CH_POTA, ONTAS_AGE},
     { onta_names[ONTA_SOTA], xonta_page, SOTA_COLOR, ONTA_SOTA, NV_ONTASSOTA, PLOT_CH_SOTA, ONTAS_AGE},
     { onta_names[ONTA_WWFF], onta_page, WWFF_COLOR, ONTA_WWFF, NV_ONTASWWFF, PLOT_CH_WWFF, ONTAS_AGE},
+    { onta_names[ONTA_XOTA], xonta_page, XOTA_COLOR, ONTA_XOTA, NV_ONTASXOTA, PLOT_CH_XOTA, ONTAS_AGE},
 };
+
+// each org in ONTA_XOTA
+// N.B. first letters must be unique, names must fit in MAX_SPOTGRID_LEN
+static const char *xota_orgs[] = {"GMA", "LLOTA", "TOWERS", "WWBOTA"};
 
 static int max_spots;
 
@@ -136,9 +144,10 @@ static void initONTASorts(void)
 
 
 /* create a line of text that fits within the box used for PANE_0 or PANE-123 for the given spot.
+ * also pass back the number of characters in the freq and call fields, each is followed by one space.
  */
 static void formatONTASpot (const DXClusterSpot &spot, const ONTAState *osp, const SBox &box,
-    char *line, size_t l_len, int &freq_len)
+    char *line, size_t l_len, int &freq_len, int &call_len)
 {
     if (BOX_IS_PANE_0(box)) {
 
@@ -150,8 +159,9 @@ static void formatONTASpot (const DXClusterSpot &spot, const ONTAState *osp, con
         // pretty freq + trailing space
         size_t l = snprintf (line, l_len, _FX("%*.0f "), FREQ_LEN, spot.kHz);
 
-        // return n chars in frequency
+        // return n chars in frequency and call
         freq_len = FREQ_LEN;
+        call_len = CALL_LEN;
 
         // add dx call
         l += snprintf (line+l, l_len-l, _FX("%-*.*s "), CALL_LEN, CALL_LEN, spot.dx_call);
@@ -171,8 +181,9 @@ static void formatONTASpot (const DXClusterSpot &spot, const ONTAState *osp, con
         // pretty freq + trailing space
         size_t l = snprintf (line, l_len, _FX("%*.0f "), FREQ_LEN, spot.kHz);
 
-        // return n chars in frequency
+        // return n chars in frequency and call
         freq_len = FREQ_LEN;
+        call_len = CALL_LEN;
 
         // add dx call
         l += snprintf (line+l, l_len-l, _FX("%-*.*s "), CALL_LEN, CALL_LEN, spot.dx_call);
@@ -193,7 +204,6 @@ static void drawONTAVisSpots (const SBox &box, const ONTAState *osp)
 {
     tft.fillRect (box.x+1, box.y + START_DY-1, box.w-2, box.h - START_DY - 1, RA8875_BLACK);
     selectFontStyle (LIGHT_FONT, FAST_FONT);
-    uint16_t x = box.x + 1;
     uint16_t y0 = box.y + START_DY;
 
     // draw otaspots top_vis on top
@@ -204,10 +214,11 @@ static void drawONTAVisSpots (const SBox &box, const ONTAState *osp)
             // get info line
             const DXClusterSpot &spot = osp->spots[i];
             char line[50];
-            int freq_len;
-            formatONTASpot (spot, osp, box, line, sizeof(line), freq_len);
+            int freq_len, call_len;
+            formatONTASpot (spot, osp, box, line, sizeof(line), freq_len, call_len);
 
-            // set y location
+            // set location
+            uint16_t x = box.x + 1;
             uint16_t y = y0 + osp->ss.getDisplayRow(i) * ONTA_ROWDY;
 
             // show freq with proper band map color background
@@ -220,7 +231,22 @@ static void drawONTAVisSpots (const SBox &box, const ONTAState *osp)
 
             // show remainder of line in white
             tft.setTextColor(RA8875_WHITE);
-            tft.printf (line+freq_len);
+            if (osp->whoami == ONTA_XOTA) {
+                // squeeze in program letter after call by using narrower gaps
+                const char *call = line + freq_len + 1;
+                x += freq_len*6 + TAG_GAP;
+                tft.setCursor (x, y);
+                tft.printf (_FX("%.*s"), call_len, call);
+                x += call_len*6 + TAG_GAP;
+                tft.setCursor (x, y);
+                tft.setTextColor(osp->color);
+                tft.print (spot.de_grid[0]);
+                x += 6 + TAG_GAP;
+                tft.setCursor (x, y);
+                tft.setTextColor(RA8875_WHITE);
+                tft.print (call + call_len + 1);
+            } else
+                tft.printf (line+freq_len);
         }
     }
 
@@ -351,6 +377,7 @@ static ONTAState *getONTAState (ONTAProgram whoami)
     case ONTA_POTA: osp = &onta_state[ONTA_POTA]; break;
     case ONTA_SOTA: osp = &onta_state[ONTA_SOTA]; break;
     case ONTA_WWFF: osp = &onta_state[ONTA_WWFF]; break;
+    case ONTA_XOTA: osp = &onta_state[ONTA_XOTA]; break;
     default: fatalError (_FX("invalid ONTA whoami %d"), whoami); break;
     }
 
@@ -388,6 +415,19 @@ static bool splitONTALine (char *line, char *fields[], int n_fields)
             return (false);
     }
     return (true);
+}
+
+/* return whether spots from the given org belong to osp
+ */
+static bool isONTAOrg (const ONTAState *osp, const char *org)
+{
+    if (osp->whoami != ONTA_XOTA)
+        return (strcmp (org, osp->prog) == 0);
+
+    for (int i = 0; i < NARRAY(xota_orgs); i++)
+        if (strcmp (org, xota_orgs[i]) == 0)
+            return (true);
+    return (false);
 }
 
 /* add the given spot to osp, replacing the oldest if already have max_spots.
@@ -466,7 +506,7 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
             n_good++;
 
             // skip other programs
-            if (strcmp (f[F_ORG], osp->prog) != 0)
+            if (!isONTAOrg (osp, f[F_ORG]))
                 continue;
 
             // ignore long calls
@@ -482,12 +522,12 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
                 continue;
             }
 
-            // repurpose de_call for id, de_grid for list name
+            // repurpose de_call for id, de_grid for org
             // N.B. memset insures EOS after each strncpy
             DXClusterSpot spot;
             memset (&spot, 0, sizeof(spot));
             strncpy (spot.de_call, f[F_ID], sizeof(spot.de_call)-1);
-            strncpy (spot.de_grid, osp->prog, sizeof(spot.de_grid)-1);
+            strncpy (spot.de_grid, f[F_ORG], sizeof(spot.de_grid)-1);
             strncpy (spot.dx_call, f[F_CALL], sizeof(spot.dx_call)-1);
             strncpy (spot.dx_grid, f[F_GRID], sizeof(spot.dx_grid)-1);
             strncpy (spot.mode, f[F_MODE], sizeof(spot.mode)-1);

@@ -297,7 +297,8 @@ extern const char *auxtime_names[AUXT_N];
     X(PLOT_CH_SOTA,         "SOTA")             \
     X(PLOT_CH_ADIF,         "ADIF")             \
     X(PLOT_CH_AURORA,       "Aurora")           \
-    X(PLOT_CH_WWFF,         "WWFF")
+    X(PLOT_CH_WWFF,         "WWFF")             \
+    X(PLOT_CH_XOTA,         "Other_OTA")
 
 #define X(a,b)  a,              // expands PLOTNAMES to each enum and comma
 typedef enum {
@@ -1834,6 +1835,7 @@ typedef enum {
     NV_PANX,                    // center x from 0 center, + right, @ zoom 1
     NV_PANY,                    // center y from 0 center, + up, @ zoom 1
     NV_ONTASWWFF,               // WWFF sort 0-3: Band Call ID Age
+    NV_ONTASXOTA,               // Other OTA sort 0-3: Band Call ID Age
 
     NV_N
 
@@ -1912,7 +1914,8 @@ extern void getNVMaidenhead (NV_Name nv, char maid[MAID_CHARLEN]);
 #define ONTAPrograms             \
     X(ONTA_POTA, "POTA")         \
     X(ONTA_SOTA, "SOTA")         \
-    X(ONTA_WWFF, "WWFF")
+    X(ONTA_WWFF, "WWFF")         \
+    X(ONTA_XOTA, "Other OTA")
 
 #define X(a,b) a,                       // expands ONTAPrograms to each enum and comma
 typedef enum {
