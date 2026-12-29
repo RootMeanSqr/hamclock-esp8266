@@ -4,16 +4,9 @@ This branch keeps the original ESP8266 hardware version of [HamClock](https://cl
 
 The original data server, `clearskyinstitute.com`, no longer provides data. This version gets it from `ohb.hamclock.app` instead.
 
-## Changes since v3.10
+See the [changelog](CHANGELOG.md) for what has changed since v3.10.
 
-### v3.10.1
-
-* Get all data from `ohb.hamclock.app`.
-* Show humidity alone when the weather report has no pressure.
-* Find the photocell after startup if it was too dark to detect when the clock started.
-* Never offer to update over the network. Install new versions over USB, as described below.
-
-### Known issue
+## Known issue
 
 * The POTA and SOTA panes show old activity. The server no longer updates the files v3.10 reads.
 
