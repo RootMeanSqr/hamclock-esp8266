@@ -10,6 +10,14 @@ See the [changelog](CHANGELOG.md) for what has changed since v3.10.
 
 * The POTA and SOTA panes show old activity. The server no longer updates the files v3.10 reads.
 
+## Updating over the network
+
+From v3.11 on, the clock can update itself. It offers a new version when it starts. While it is running, the version number turns red when there is a new one. Tap it to update. Settings are kept.
+
+**v3.10.1 and earlier can not do this.** Install v3.11 or later over USB once, as described below. Later versions can then be installed over the network.
+
+Do not turn the clock off during an update. If the clock no longer starts after one, install a working version over USB.
+
 ## Flashing the firmware
 
 These steps are for a HamClock built with the [Adafruit Feather HUZZAH ESP8266](https://www.adafruit.com/products/2821), which has 4 MB of flash. They have been tested when upgrading from v3.10, which keeps all settings. If your clock runs an older version, write down your settings first.
@@ -87,7 +95,7 @@ The clock prints its WiFi password to the serial port when it starts. Remove it 
 
 ## Building the firmware
 
-Install [arduino-cli](https://arduino.github.io/arduino-cli/latest/installation/), then install the ESP8266 core and libraries. These are the versions used for v3.10.1:
+Install [arduino-cli](https://arduino.github.io/arduino-cli/latest/installation/), then install the ESP8266 core and libraries. These are the versions used for releases:
 
 ```
 URL=https://arduino.esp8266.com/stable/package_esp8266com_index.json
@@ -111,6 +119,38 @@ arduino-cli compile -b esp8266:esp8266:huzzah:xtal=160,eesz=4M2M --output-dir bu
 ```
 
 The firmware is `build/ESPHamClock.ino.bin`. Keep the `eesz=4M2M` option. It sets the flash layout, and a different layout would lose the clock's settings and maps.
+
+## Publishing a release
+
+Pushing a version tag builds the firmware, signs it, creates a GitHub release and offers the update to all clocks. See [firmware.yml](.github/workflows/firmware.yml).
+
+1. Set the version in `ESPHamClock/version.h` and add a section for it to `CHANGELOG.md`. The clock shows the bullets from that section when it asks whether to update.
+2. Test the update with release candidates. Set the version to, for example, `3.12rc1`, tag it `v3.12rc1` and install it over USB. Then publish `v3.12rc2` and let the clock update itself. Only clocks running a release candidate are offered another one. The change log section is still named `v3.12`.
+3. Set the version to `3.12` and tag it `v3.12`. Clocks running a candidate are offered this too.
+
+A clock that can not start can not update itself, so do not skip the test.
+
+### One-time setup
+
+1. Deploy [ota-hosting.yaml](infra/ota-hosting.yaml), which creates the S3 website, its DNS record and the role used by GitHub Actions. If `aws iam list-open-id-connect-providers` already lists `token.actions.githubusercontent.com`, add `CreateGitHubOidcProvider=false` to the parameters.
+
+   ```
+   aws cloudformation deploy --stack-name hamclock-ota --template-file infra/ota-hosting.yaml \
+       --capabilities CAPABILITY_IAM --parameter-overrides HostedZoneId=<zone ID of sixrf.dev>
+   aws cloudformation describe-stacks --stack-name hamclock-ota --query 'Stacks[0].Outputs'
+   ```
+
+2. Give GitHub Actions the outputs and the private signing key:
+
+   ```
+   gh variable set AWS_ROLE_ARN --body <RoleArn>
+   gh variable set AWS_REGION --body <Region>
+   gh secret set OTA_SIGNING_KEY < ota-signing.key
+   ```
+
+3. Keep a backup of the signing key offline. Clocks only accept updates signed with it. If it is lost, every clock must be flashed over USB again. If it is stolen, someone else could sign updates.
+
+The site must stay on plain HTTP, without a redirect to HTTPS. Browsers always use HTTPS for `.dev` names, so check it with `curl http://hamclock.sixrf.dev/ham/HamClock/version.txt`.
 
 ## Credits
 
