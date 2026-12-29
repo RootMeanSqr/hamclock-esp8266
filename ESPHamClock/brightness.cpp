@@ -105,6 +105,7 @@ static const char *dsi_path = "x";              // one of above if one works, no
 
 // forward references
 static void engageDisplayBrightness(bool log);
+static void runOnOffTransition (int from_mins, int to_mins);
 
 
 
@@ -728,54 +729,61 @@ static void checkOnOffTimers()
             }
         }
 
-        // update on off times whenever DE's week day changes
+        // local time of day now, and the time we last checked.
+        // remembering the last check means a transition is not missed if the clock was busy during its minute.
         static int prev_dow = -1;
-        int dow = DEWeekday();
+        static int prev_mins = -1;                      // -1 before first check of each day
+        time_t local = nowWO() + de_tz.tz_secs;
+        int dow = weekday (local);
+        int mins_now = hour (local)*60 + minute (local);
+
+        // update on off times whenever DE's week day changes
         if (dow != prev_dow) {
+            // finish any transition from the end of the previous day first
+            if (prev_dow >= 0)
+                runOnOffTransition (prev_mins, MINSPERDAY-1);
             getPersistentOnOffTimes (dow, mins_on, mins_off);
             if (brb_mode == BRB_SHOW_ONOFF)
                 drawOnOffControls();
+            // first check of the day covers midnight onward, first check after boot does nothing
+            prev_mins = prev_dow >= 0 ? -1 : mins_now;
             prev_dow = dow;
         }
 
+        // turn on or off for any transition since the last check, unless time went backwards
+        if (mins_now > prev_mins)
+            runOnOffTransition (prev_mins, mins_now);
+        prev_mins = mins_now;
+}
+
+/* turn the display on or off if mins_on or mins_off falls after from_mins and at or before to_mins.
+ * if both do, the later one wins. the current state of the display and light sensor does not matter.
+ */
+static void runOnOffTransition (int from_mins, int to_mins)
+{
         // ignore if on/off are the same
         if (mins_on == mins_off)
             return;
 
-        // only check on/off times at top of each minute
-        static time_t check_mins;
-        time_t utc = nowWO();
-        time_t utc_mins = utc/60;
-        if (utc_mins == check_mins)
-            return;
-        check_mins = utc_mins;
+        bool on_due = from_mins < mins_on && mins_on <= to_mins;
+        bool off_due = from_mins < mins_off && mins_off <= to_mins;
+        if (on_due && off_due) {
+            on_due = mins_on > mins_off;
+            off_due = !on_due;
+        }
 
-        // check for time to turn on or off.
-        // get local time
-        time_t local = utc + de_tz.tz_secs;
-        int hr = hour (local);
-        int mn = minute (local);
-        uint16_t mins_now = hr*60 + mn;
-
-        // Serial.printf("idle %d now %d on %d off %d,bpwm %d\n",idle_mins,mins_now,mins_on,mins_off,bpwm);
-
-        // engage when its time
-        if (mins_now == mins_on) {
-            if (bpwm != user_max) {
-                Serial.println (F("BR: on"));
-                bpwm = user_max;
-                clock_off = false;
-                engageDisplayBrightness(true);
-                idle_t0 = millis();             // consider this a user action else will turn off again
-            }
-        } else if (mins_now == mins_off) {
-            if (bpwm != user_min) {
-                Serial.println (F("BR: off"));
-                bpwm = user_min;
-                clock_off = false;              // just to be sure engage works
-                engageDisplayBrightness(true);
-                clock_off = true;
-            }
+        if (on_due) {
+            Serial.println (F("BR: on"));
+            bpwm = user_max;
+            clock_off = false;
+            engageDisplayBrightness(true);
+            idle_t0 = millis();                 // consider this a user action else will turn off again
+        } else if (off_due) {
+            Serial.println (F("BR: off"));
+            bpwm = user_min;
+            clock_off = false;                  // just to be sure engage works
+            engageDisplayBrightness(true);
+            clock_off = true;
         }
 }
 
