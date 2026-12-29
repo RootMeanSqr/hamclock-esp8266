@@ -1,5 +1,5 @@
 /* manage the On The Air activation Panes for POTA, SOTA, WWFF and Other OTA.
- * Other OTA combines several less active programs, each marked with the first letter of its name.
+ * Other OTA combines several less active programs, each marked with a letter.
  */
 
 #include "HamClock.h"
@@ -110,9 +110,18 @@ static ONTAState onta_state[ONTA_N] = {
     { onta_names[ONTA_XOTA], xonta_page, XOTA_COLOR, ONTA_XOTA, NV_ONTASXOTA, PLOT_CH_XOTA, ONTAS_AGE},
 };
 
-// each org in ONTA_XOTA
-// N.B. first letters must be unique, names must fit in MAX_SPOTGRID_LEN
-static const char *xota_orgs[] = {"GMA", "LLOTA", "TOWERS", "WWBOTA"};
+// each org in ONTA_XOTA and the letter to mark it
+// N.B. names must fit in MAX_SPOTGRID_LEN
+typedef struct {
+    const char *org;
+    char letter;
+} XOTAOrg;
+static const XOTAOrg xota_orgs[] = {
+    {"GMA",    'M'},                            // mountains, also accepts references from other programs
+    {"LLOTA",  'L'},                            // lakes and lagoons
+    {"TOWERS", 'T'},                            // towers
+    {"WWBOTA", 'B'},                            // bunkers
+};
 
 static int max_spots;
 
@@ -142,6 +151,16 @@ static void initONTASorts(void)
     }
 }
 
+
+/* return the letter that marks the given org if it is in ONTA_XOTA, else 0
+ */
+static char getXOTALetter (const char *org)
+{
+    for (int i = 0; i < NARRAY(xota_orgs); i++)
+        if (strcmp (org, xota_orgs[i].org) == 0)
+            return (xota_orgs[i].letter);
+    return (0);
+}
 
 /* create a line of text that fits within the box used for PANE_0 or PANE-123 for the given spot.
  * also pass back the number of characters in the freq and call fields, each is followed by one space.
@@ -240,7 +259,7 @@ static void drawONTAVisSpots (const SBox &box, const ONTAState *osp)
                 x += call_len*6 + TAG_GAP;
                 tft.setCursor (x, y);
                 tft.setTextColor(osp->color);
-                tft.print (spot.de_grid[0]);
+                tft.print (getXOTALetter (spot.de_grid));
                 x += 6 + TAG_GAP;
                 tft.setCursor (x, y);
                 tft.setTextColor(RA8875_WHITE);
@@ -421,13 +440,7 @@ static bool splitONTALine (char *line, char *fields[], int n_fields)
  */
 static bool isONTAOrg (const ONTAState *osp, const char *org)
 {
-    if (osp->whoami != ONTA_XOTA)
-        return (strcmp (org, osp->prog) == 0);
-
-    for (int i = 0; i < NARRAY(xota_orgs); i++)
-        if (strcmp (org, xota_orgs[i]) == 0)
-            return (true);
-    return (false);
+    return (osp->whoami == ONTA_XOTA ? getXOTALetter (org) != 0 : strcmp (org, osp->prog) == 0);
 }
 
 /* add the given spot to osp, replacing the oldest if already have max_spots.
