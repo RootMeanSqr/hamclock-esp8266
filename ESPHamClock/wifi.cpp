@@ -410,9 +410,13 @@ static void initWiFi (bool verbose)
     resetWatchdog();
     if (WiFi.status() == WL_CONNECTED) {
 
-        // just to get remote_addr
-        char line[50];
-        (void)newVersionIsAvailable (line, sizeof(line));
+        // any backend page will do, just to get remote_addr from its header
+        WiFiClient ra_client;
+        if (ra_client.connect (backend_host, backend_port)) {
+            httpHCGET (ra_client, backend_host, _FX("/version.pl"));
+            (void) httpSkipHeader (ra_client);
+        }
+        ra_client.stop();
 
         IPAddress ip = WiFi.localIP();
         tftMsg (verbose, 0, _FX("Local IP: %d.%d.%d.%d"), ip[0], ip[1], ip[2], ip[3]);
