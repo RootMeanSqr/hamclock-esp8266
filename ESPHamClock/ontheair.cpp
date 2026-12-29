@@ -1,5 +1,4 @@
-/* manage the On The Air activation Panes for POTA and SOTA.
- * WWFF spots are also collected but do not have a Pane yet.
+/* manage the On The Air activation Panes for POTA, SOTA and WWFF.
  */
 
 #include "HamClock.h"
@@ -87,8 +86,8 @@ typedef struct {
     const char *prog;                           // project name, SOTA POTA etc, also matches org in onta_page
     uint16_t color;                             // title color
     uint8_t whoami;                             // one of ONTAProgram
-    uint8_t NV_id;                              // non-volatile memory NV_ id, or NV_NONE if sort not saved
-    uint8_t PLOT_CH_id;                         // PLOT_CH_ id, or PLOT_CH_NONE if no pane
+    uint8_t NV_id;                              // non-volatile memory NV_ id
+    uint8_t PLOT_CH_id;                         // PLOT_CH_ id
     uint8_t sortby;                             // one of ONTASort
     ScrollState ss;                             // scroll state info
     DXClusterSpot *spots;                       // malloced collection, smallest sort field first
@@ -97,25 +96,15 @@ typedef struct {
 // one page has the spots for all programs
 static const char onta_page[] PROGMEM = "/ONTA/onta.txt";
 
-#define NV_NONE         NV_N                    // flag for NV_id
-
 // current program states
 // N.B. must assign in same order as ONTAProgram
-// TODO: WWFF needs a PLOT_CH_ and NV_ id when it gets a pane
 static ONTAState onta_state[ONTA_N] = { 
     { onta_names[ONTA_POTA], POTA_COLOR, ONTA_POTA, NV_ONTASPOTA, PLOT_CH_POTA, ONTAS_AGE},
     { onta_names[ONTA_SOTA], SOTA_COLOR, ONTA_SOTA, NV_ONTASSOTA, PLOT_CH_SOTA, ONTAS_AGE},
-    { onta_names[ONTA_WWFF], WWFF_COLOR, ONTA_WWFF, NV_NONE, PLOT_CH_NONE, ONTAS_AGE},
+    { onta_names[ONTA_WWFF], WWFF_COLOR, ONTA_WWFF, NV_ONTASWWFF, PLOT_CH_WWFF, ONTAS_AGE},
 };
 
 static int max_spots;
-
-/* return whether the given program is in rotation in any pane
- */
-static bool isONTAShowing (const ONTAState *osp)
-{
-    return (osp->PLOT_CH_id != PLOT_CH_NONE && findPaneForChoice ((PlotChoice)osp->PLOT_CH_id) != PANE_NONE);
-}
 
 /* save each ONTA sort choices
  */
@@ -123,8 +112,7 @@ static void saveONTASorts(void)
 {
     for (int i = 0; i < ONTA_N; i++) {
         ONTAState *osp = &onta_state[i];
-        if (osp->NV_id != NV_NONE)
-            NVWriteUInt8 ((NV_Name)osp->NV_id, osp->sortby);
+        NVWriteUInt8 ((NV_Name)osp->NV_id, osp->sortby);
     }
 }
 
@@ -136,8 +124,6 @@ static void initONTASorts(void)
 
     for (int i = 0; i < ONTA_N; i++) {
         ONTAState *osp = &onta_state[i];
-        if (osp->NV_id == NV_NONE)
-            continue;
         if (!NVReadUInt8 ((NV_Name)osp->NV_id, &sortby) || sortby >= ONTAS_N) {
             sortby = ONTAS_AGE;
             NVWriteUInt8 ((NV_Name)osp->NV_id, sortby);
@@ -194,7 +180,7 @@ static void formatONTASpot (const DXClusterSpot &spot, const ONTAState *osp, con
 
         // age on right
         int age = myNow() - spot.spotted;
-        (void) formatAge (age, line+l, l_len-l, osp->whoami == ONTA_SOTA ? 1 : 3);
+        (void) formatAge (age, line+l, l_len-l, AGE_LEN);
     }
 }
 
@@ -385,15 +371,6 @@ static void resetONTAStorage (const SBox &box, ONTAState *osp)
     max_spots = osp->ss.max_vis + nMoreScrollRows();
 }
 
-/* return whether a download for the pane showing target should also collect spots for osp.
- * programs without a pane come along with any download; those with one wait for their own update so
- * their spots always match what is drawn.
- */
-static bool collectONTA (const ONTAState *osp, const ONTAState *target)
-{
-    return (osp == target || osp->PLOT_CH_id == PLOT_CH_NONE);
-}
-
 /* break line into exactly n_fields at each comma, in place. fields may be empty.
  * return whether there were at least that many; any beyond are ignored.
  */
@@ -433,8 +410,7 @@ static void addONTASpot (ONTAState *osp, const DXClusterSpot &spot)
     }
 }
 
-/* read fresh ontheair info and draw pane in box, beware thinner PANE_0.
- * also collect spots for programs that do not have a pane.
+/* read fresh ontheair info and draw pane in box, beware thinner PANE_0
  */
 bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
 {
@@ -442,9 +418,7 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
     ONTAState *osp = getONTAState (whoami);
 
     // reset
-    for (int i = 0; i < ONTA_N; i++)
-        if (collectONTA (&onta_state[i], osp))
-            resetONTAStorage (box, &onta_state[i]);
+    resetONTAStorage (box, osp);
 
     initONTASorts();
     int n_good = 0, n_bogus = 0;                // n lines, any program
@@ -489,12 +463,8 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
             }
             n_good++;
 
-            // find program, skip if unknown or not collecting now
-            ONTAState *sp_osp = NULL;
-            for (int i = 0; i < ONTA_N; i++)
-                if (strcmp (f[F_ORG], onta_state[i].prog) == 0)
-                    sp_osp = &onta_state[i];
-            if (!sp_osp || !collectONTA (sp_osp, osp))
+            // skip other programs
+            if (strcmp (f[F_ORG], osp->prog) != 0)
                 continue;
 
             // ignore long calls
@@ -515,7 +485,7 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
             DXClusterSpot spot;
             memset (&spot, 0, sizeof(spot));
             strncpy (spot.de_call, f[F_ID], sizeof(spot.de_call)-1);
-            strncpy (spot.de_grid, sp_osp->prog, sizeof(spot.de_grid)-1);
+            strncpy (spot.de_grid, osp->prog, sizeof(spot.de_grid)-1);
             strncpy (spot.dx_call, f[F_CALL], sizeof(spot.dx_call)-1);
             strncpy (spot.dx_grid, f[F_GRID], sizeof(spot.dx_grid)-1);
             strncpy (spot.mode, f[F_MODE], sizeof(spot.mode)-1);
@@ -525,7 +495,7 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
             spot.de_lng = de_ll.lng;
             spot.kHz = hz / 1000.0F;
             spot.spotted = atol (f[F_UNIX]);
-            addONTASpot (sp_osp, spot);
+            addONTASpot (osp, spot);
         }
 
         // probably not our file at all if nothing made sense
@@ -543,25 +513,16 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
 
 out:
 
-    // finish each list
-    for (int i = 0; i < ONTA_N; i++) {
-        ONTAState *c_osp = &onta_state[i];
-        if (!collectONTA (c_osp, osp))
-            continue;
-        if (ok) {
-            Serial.printf (_FX("ONTA: read %d %s spots\n"), c_osp->ss.n_data, c_osp->prog);
-            if (c_osp->spots)
-                qsort (c_osp->spots, c_osp->ss.n_data, sizeof(DXClusterSpot), onta_sorts[c_osp->sortby].qsf);
-            c_osp->ss.scrollToNewest();
-        } else
-            resetONTAStorage (box, c_osp);
-    }
-
-    // show ours
-    if (ok)
+    if (ok) {
+        Serial.printf (_FX("ONTA: read %d %s spots\n"), osp->ss.n_data, osp->prog);
+        if (osp->spots)
+            qsort (osp->spots, osp->ss.n_data, sizeof(DXClusterSpot), onta_sorts[osp->sortby].qsf);
+        osp->ss.scrollToNewest();
         drawONTA (box, osp);
-    else
+    } else {
+        resetONTAStorage (box, osp);
         plotMessage (box, RA8875_RED, line);
+    }
 
     onta_client.stop();
 
@@ -620,7 +581,7 @@ bool getOnTheAirSpots (DXClusterSpot **spp, uint8_t *nspotsp, ONTAProgram whoami
     ONTAState *osp = getONTAState (whoami);
 
     // none if no spots or not showing
-    if (!osp->spots || !isONTAShowing(osp))
+    if (!osp->spots || findPaneForChoice ((PlotChoice)osp->PLOT_CH_id) == PANE_NONE)
         return (false);
 
     // pass back
@@ -641,7 +602,7 @@ bool overAnyOnTheAirSpots (const SCoord &s)
     // check all spots
     for (int i = 0; i < ONTA_N; i++) {
         ONTAState *osp = &onta_state[i];
-        if (osp->spots && isONTAShowing(osp)) {
+        if (osp->spots && findPaneForChoice ((PlotChoice)osp->PLOT_CH_id) != PANE_NONE) {
             for (int j = 0; j < osp->ss.n_data; j++) {
                 // N.B. inCircle works even though map_c is in Raw coords because on ESP they equal canonical
                 if (labelSpots() ? inBox(s, osp->spots[j].dx_map.map_b)
@@ -664,7 +625,7 @@ void drawOnTheAirSpotsOnMap (void)
     // draw all spots
     for (int i = 0; i < ONTA_N; i++) {
         ONTAState *osp = &onta_state[i];
-        if (osp->spots && isONTAShowing(osp)) {
+        if (osp->spots && findPaneForChoice ((PlotChoice)osp->PLOT_CH_id) != PANE_NONE) {
             for (int j = 0; j < osp->ss.n_data; j++) {
                 drawDXCLabelOnMap (osp->spots[j]);
             }
@@ -695,7 +656,7 @@ bool getClosestOnTheAirSpot (const LatLong &ll, DXClusterSpot *dxc_closest, LatL
     float best_cl = 0;
     for (int i = 0; i < ONTA_N; i++) {
         ONTAState *osp = &onta_state[i];
-        if (osp->spots && isONTAShowing(osp)
+        if (osp->spots && findPaneForChoice ((PlotChoice)osp->PLOT_CH_id) != PANE_NONE
                                 && getClosestDXC (osp->spots, osp->ss.n_data, ll, &dxc_cl, &ll_cl)) {
             if (found_any) {
                 // see if this is even closer than one found so far

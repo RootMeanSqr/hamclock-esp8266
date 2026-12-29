@@ -862,7 +862,7 @@ static void drawMouseLoc()
     } else if (getClosestDXCluster (ll, &dxc_s, &dxc_ll) || getClosestOnTheAirSpot (ll, &dxc_s, &dxc_ll)
                         || getClosestADIFSpot (ll, &dxc_s, &dxc_ll)) {
 
-        // DX Cluster or POTA/SOTA or ADIF spot
+        // DX Cluster or POTA/SOTA/WWFF or ADIF spot
 
         // adjust for text 
         char buf[ML_MAXCHARS+1];

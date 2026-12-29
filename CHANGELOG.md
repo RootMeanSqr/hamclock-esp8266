@@ -4,6 +4,10 @@ Changes to the ESP8266 version of HamClock since the original v3.10. Newest firs
 
 ## Unreleased
 
+### Added
+
+* Add a WWFF pane, which works like the POTA and SOTA panes.
+
 ### Fixed
 
 * Show current activity in the POTA and SOTA panes, instead of old spots from May 2026.
