@@ -1908,7 +1908,8 @@ extern void getNVMaidenhead (NV_Name nv, char maid[MAID_CHARLEN]);
 
 #define ONTAPrograms             \
     X(ONTA_POTA, "POTA")         \
-    X(ONTA_SOTA, "SOTA")
+    X(ONTA_SOTA, "SOTA")         \
+    X(ONTA_WWFF, "WWFF")
 
 #define X(a,b) a,                       // expands ONTAPrograms to each enum and comma
 typedef enum {
