@@ -6,10 +6,6 @@ The original data server, `clearskyinstitute.com`, no longer provides data. This
 
 See the [changelog](CHANGELOG.md) for what has changed since v3.10.
 
-## Known issue
-
-* The POTA and SOTA panes show old activity. The server no longer updates the files v3.10 reads.
-
 ## Updating over the network
 
 From v3.11 on, the clock can update itself. It offers a new version when it starts. While it is running, the version number turns red when there is a new one. Tap it to update. Settings are kept.
