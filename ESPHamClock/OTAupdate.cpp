@@ -67,8 +67,8 @@ static void onProgressCB (int sofar, int total)
 /* return whether a new version is available.
  * if so pass back the name in new_ver[new_verl]
  * default no if error.
- * N.B. this fork never offers an update: the backend advertises much newer versions but has no ESP8266
- *   binaries for them. We still make the query because its response header is how we learn remote_addr.
+ * N.B. this fork never offers an update: new versions are installed over USB and the backend has no ESP8266
+ *   binaries. We still make the query because its response header is how we learn remote_addr.
  */
 bool newVersionIsAvailable (char *new_ver, uint16_t new_verl)
 {
