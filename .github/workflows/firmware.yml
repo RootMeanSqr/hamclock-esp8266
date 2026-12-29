@@ -11,6 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  # the version changes only on release branches, see "Publishing a release" in README.md
+  version-unchanged:
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # HEAD is the merge commit, so its first parent is the target branch
+      - name: Check version.h
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- ESPHamClock/version.h; then
+              echo "::error file=ESPHamClock/version.h::only release/* branches may change the version"
+              exit 1
+          fi
+
   build:
     runs-on: ubuntu-24.04
     steps:
