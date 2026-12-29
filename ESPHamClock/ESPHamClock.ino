@@ -1769,6 +1769,10 @@ static void drawVersion(bool force)
     selectFontStyle (LIGHT_FONT, FAST_FONT);
     snprintf (line, sizeof(line), _FX("Ver %s"), hc_version);
     uint16_t vw = getTextWidth (line);
+    if (vw > version_b.w + 2) {                 // "Ver x.yy" just fits, "Ver x.yy.z" would hit wifi_b
+        snprintf (line, sizeof(line), _FX("v%s"), hc_version);
+        vw = getTextWidth (line);
+    }
     tft.setTextColor (col);
     tft.setCursor (version_b.x+version_b.w-vw, version_b.y+1);        // right justify
     fillSBox (version_b, RA8875_BLACK);
