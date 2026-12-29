@@ -7,3 +7,4 @@ ESPHamClock.zip
 *.key
 *.pem
 /build/
+__pycache__/
