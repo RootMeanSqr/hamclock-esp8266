@@ -1,1 +1,1 @@
-#define	HC_VERSION	"3.12rc1"
+#define	HC_VERSION	"3.12rc2"
