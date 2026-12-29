@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  # the version changes only on release branches, see "Publishing a release" in README.md
+  # the version changes only on release branches, see "Publishing a release" in CONTRIBUTING.md
   version-unchanged:
     if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-24.04

@@ -120,40 +120,7 @@ arduino-cli compile -b esp8266:esp8266:huzzah:xtal=160,eesz=4M2M --output-dir bu
 
 The firmware is `build/ESPHamClock.ino.bin`. Keep the `eesz=4M2M` option. It sets the flash layout, and a different layout would lose the clock's settings and maps.
 
-## Publishing a release
-
-Pushing a version tag builds the firmware, signs it, creates a GitHub release and offers the update to all clocks. See [firmware.yml](.github/workflows/firmware.yml). The workflow refuses a tag that does not match `ESPHamClock/version.h`.
-
-Pull requests to `v3` add a bullet under `## Unreleased` in `CHANGELOG.md` and never change `version.h`, so `v3` always shows the last release. A check on pull requests enforces this. Only `release/*` branches may change the version.
-
-1. Create `release/3.12` from `v3`. In one commit, set the version to `3.12rc1` and rename `## Unreleased` to `## v3.12`. The clock shows the bullets from that section when it asks whether to update. Tag the commit `v3.12rc1` and install it over USB.
-2. Add a commit that sets `3.12rc2`, tag it `v3.12rc2` and let the clock update itself. Only clocks running a release candidate are offered another one. Fix problems with pull requests to `v3`, then rebase the release branch onto `v3` and tag the next candidate.
-3. Open a pull request from `release/3.12` to `v3` that sets the version to `3.12`, keeping the `## v3.12` section and adding an empty `## Unreleased` above it. Squash-merge it and tag the merged commit `v3.12`. Clocks running a candidate are offered this too.
-4. Delete the release branch, the candidate tags and releases (`gh release delete v3.12rc1 --cleanup-tag`), and the candidate images in the S3 bucket.
-
-A clock that can not start can not update itself, so do not skip the test.
-
-### One-time setup
-
-1. Deploy [ota-hosting.yaml](infra/ota-hosting.yaml), which creates the S3 website, its DNS record and the role used by GitHub Actions. If `aws iam list-open-id-connect-providers` already lists `token.actions.githubusercontent.com`, add `CreateGitHubOidcProvider=false` to the parameters.
-
-   ```
-   aws cloudformation deploy --stack-name hamclock-ota --template-file infra/ota-hosting.yaml \
-       --capabilities CAPABILITY_IAM --parameter-overrides HostedZoneId=<zone ID of sixrf.dev>
-   aws cloudformation describe-stacks --stack-name hamclock-ota --query 'Stacks[0].Outputs'
-   ```
-
-2. Give GitHub Actions the outputs and the private signing key:
-
-   ```
-   gh variable set AWS_ROLE_ARN --body <RoleArn>
-   gh variable set AWS_REGION --body <Region>
-   gh secret set OTA_SIGNING_KEY < ota-signing.key
-   ```
-
-3. Keep a backup of the signing key offline. Clocks only accept updates signed with it. If it is lost, every clock must be flashed over USB again. If it is stolen, someone else could sign updates.
-
-The site must stay on plain HTTP, without a redirect to HTTPS. Browsers always use HTTPS for `.dev` names, so check it with `curl http://hamclock.sixrf.dev/ham/HamClock/version.txt`.
+Want to change HamClock? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
