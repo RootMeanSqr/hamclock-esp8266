@@ -7,7 +7,7 @@ Changes to the ESP8266 version of HamClock since the original v3.10. Newest firs
 ### Added
 
 * Add a WWFF pane, which works like the POTA and SOTA panes.
-* Add an Other_OTA pane, which combines four programs. A letter marks each spot: M for GMA (mountains), L for LLOTA (lakes), T for TOWERS, and B for WWBOTA (bunkers).
+* Add an Other_OTA pane, which combines four programs. A letter marks each spot: M for GMA (mountains), L for LLOTA, T for TOWERS, and B for WWBOTA (bunkers).
 
 ### Fixed
 
