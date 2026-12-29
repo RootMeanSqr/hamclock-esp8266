@@ -4,6 +4,10 @@ Changes to the ESP8266 version of HamClock since the original v3.10. Newest firs
 
 ## Unreleased
 
+### Fixed
+
+* Turn the display on and off at the set times even when the light sensor has changed its brightness, or the clock was busy at that minute. Before, the display could stay off in the morning until tapped.
+
 ## v3.12
 
 ### Added
