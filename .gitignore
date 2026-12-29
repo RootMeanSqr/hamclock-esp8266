@@ -2,3 +2,8 @@ ESPHamClock.tgz
 ESPHamClock.zip
 ._ESPHamClock
 .DS_Store
+
+# never commit the update signing key
+*.key
+*.pem
+/build/

@@ -10,6 +10,14 @@ See the [changelog](CHANGELOG.md) for what has changed since v3.10.
 
 * The POTA and SOTA panes show old activity. The server no longer updates the files v3.10 reads.
 
+## Updating over the network
+
+From v3.11 on, the clock can update itself. It offers a new version when it starts. While it is running, the version number turns red when there is a new one. Tap it to update. Settings are kept.
+
+**v3.10.1 and earlier can not do this.** Install v3.11 or later over USB once, as described below. Later versions can then be installed over the network.
+
+Do not turn the clock off during an update. If the clock no longer starts after one, install a working version over USB.
+
 ## Flashing the firmware
 
 These steps are for a HamClock built with the [Adafruit Feather HUZZAH ESP8266](https://www.adafruit.com/products/2821), which has 4 MB of flash. They have been tested when upgrading from v3.10, which keeps all settings. If your clock runs an older version, write down your settings first.
@@ -87,7 +95,7 @@ The clock prints its WiFi password to the serial port when it starts. Remove it 
 
 ## Building the firmware
 
-Install [arduino-cli](https://arduino.github.io/arduino-cli/latest/installation/), then install the ESP8266 core and libraries. These are the versions used for v3.10.1:
+Install [arduino-cli](https://arduino.github.io/arduino-cli/latest/installation/), then install the ESP8266 core and libraries. These are the versions used for releases:
 
 ```
 URL=https://arduino.esp8266.com/stable/package_esp8266com_index.json
@@ -111,6 +119,8 @@ arduino-cli compile -b esp8266:esp8266:huzzah:xtal=160,eesz=4M2M --output-dir bu
 ```
 
 The firmware is `build/ESPHamClock.ino.bin`. Keep the `eesz=4M2M` option. It sets the flash layout, and a different layout would lose the clock's settings and maps.
+
+Want to change HamClock? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 

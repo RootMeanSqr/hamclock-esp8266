@@ -1,0 +1,107 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Hosting for HamClock ESP8266 network updates, and the role GitHub Actions uses to publish them.
+
+# The clock can only use plain HTTP, so this is an S3 website, not CloudFront with HTTPS. Images are signed.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: hamclock.sixrf.dev
+    Description: Also the bucket name, as S3 requires for a website. Built into the firmware.
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+    Description: Route 53 zone that contains DomainName.
+  GitHubSubjectPrefix:
+    Type: String
+    Default: repo:RootMeanSqr@110412139/hamclock-esp8266@1516053977
+    Description: sub_claim_prefix from "gh api repos/OWNER/REPO/actions/oidc/customization/sub".
+  CreateGitHubOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Use false if this AWS account already has the GitHub OIDC provider. Only one can exist.
+
+Conditions:
+  CreateProvider: !Equals [!Ref CreateGitHubOidcProvider, "true"]
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref DomainName
+      WebsiteConfiguration:
+        IndexDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${Bucket.Arn}/ham/HamClock/*"
+
+  DnsRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: CNAME
+      TTL: "3600"
+      ResourceRecords:
+        - !Select [2, !Split ["/", !GetAtt Bucket.WebsiteURL]]
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  PublishRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Lets version tags of the HamClock repository upload updates.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GitHubOidcProvider
+                - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub "${GitHubSubjectPrefix}:ref:refs/tags/v3.*"
+      Policies:
+        - PolicyName: upload
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${Bucket.Arn}/ham/HamClock/*"
+
+Outputs:
+  RoleArn:
+    Description: Set as the GitHub Actions variable AWS_ROLE_ARN.
+    Value: !GetAtt PublishRole.Arn
+  Region:
+    Description: Set as the GitHub Actions variable AWS_REGION.
+    Value: !Ref AWS::Region

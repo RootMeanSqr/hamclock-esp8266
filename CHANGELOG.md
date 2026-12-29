@@ -2,6 +2,19 @@
 
 Changes to the ESP8266 version of HamClock since the original v3.10. Newest first.
 
+## Unreleased
+
+## v3.11
+
+### Added
+
+* Update over the network. The clock offers new versions when it starts, or when you tap the version number.
+* Check that each update is signed by this project before installing it.
+
+### Changed
+
+* Get updates from `hamclock.sixrf.dev`. Weather and other data still come from `ohb.hamclock.app`.
+
 ## v3.10.1
 
 ### Changed
