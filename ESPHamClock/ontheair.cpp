@@ -83,7 +83,8 @@ static const ONTASortInfo onta_sorts[ONTAS_N] = {
 
 // one ONTA state info
 typedef struct {
-    const char *prog;                           // project name, SOTA POTA etc, also matches org in onta_page
+    const char *prog;                           // project name, SOTA POTA etc, also matches org in page
+    const char *page;                           // PROGMEM page containing these spots
     uint16_t color;                             // title color
     uint8_t whoami;                             // one of ONTAProgram
     uint8_t NV_id;                              // non-volatile memory NV_ id
@@ -93,15 +94,16 @@ typedef struct {
     DXClusterSpot *spots;                       // malloced collection, smallest sort field first
 } ONTAState;
 
-// one page has the spots for all programs
-static const char onta_page[] PROGMEM = "/ONTA/onta.txt";
+// pages with spots. each has several programs in the same format, distinguished by org.
+static const char onta_page[] PROGMEM = "/ONTA/onta.txt";               // POTA and WWFF
+static const char xonta_page[] PROGMEM = "/ONTA/xonta_spots.txt";       // SOTA and others
 
 // current program states
 // N.B. must assign in same order as ONTAProgram
 static ONTAState onta_state[ONTA_N] = { 
-    { onta_names[ONTA_POTA], POTA_COLOR, ONTA_POTA, NV_ONTASPOTA, PLOT_CH_POTA, ONTAS_AGE},
-    { onta_names[ONTA_SOTA], SOTA_COLOR, ONTA_SOTA, NV_ONTASSOTA, PLOT_CH_SOTA, ONTAS_AGE},
-    { onta_names[ONTA_WWFF], WWFF_COLOR, ONTA_WWFF, NV_ONTASWWFF, PLOT_CH_WWFF, ONTAS_AGE},
+    { onta_names[ONTA_POTA], onta_page, POTA_COLOR, ONTA_POTA, NV_ONTASPOTA, PLOT_CH_POTA, ONTAS_AGE},
+    { onta_names[ONTA_SOTA], xonta_page, SOTA_COLOR, ONTA_SOTA, NV_ONTASSOTA, PLOT_CH_SOTA, ONTAS_AGE},
+    { onta_names[ONTA_WWFF], onta_page, WWFF_COLOR, ONTA_WWFF, NV_ONTASWWFF, PLOT_CH_WWFF, ONTAS_AGE},
 };
 
 static int max_spots;
@@ -430,7 +432,7 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
     strcpy (line, _FX("download error"));
     bool ok = false;
 
-    Serial.println (_FX_helper(onta_page));
+    Serial.println (_FX_helper(osp->page));
     if (wifiOk() && onta_client.connect(backend_host, backend_port)) {
 
         // look alive
@@ -438,7 +440,7 @@ bool updateOnTheAir (const SBox &box, ONTAProgram whoami)
         updateClocks(false);
 
         // fetch page and skip header
-        httpHCPGET (onta_client, backend_host, onta_page);
+        httpHCPGET (onta_client, backend_host, osp->page);
         if (!httpSkipHeader (onta_client)) {
             Serial.print (F("OnTheAir download failed\n"));
             snprintf (line, sizeof(line), _FX("%s header error"), osp->prog);
