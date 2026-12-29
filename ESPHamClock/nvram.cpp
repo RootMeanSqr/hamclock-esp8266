@@ -216,6 +216,7 @@ static const uint8_t nv_sizes[NV_N] = {
     2,                          // NV_PANX
     2,                          // NV_PANY
     1,                          // NV_ONTASWWFF
+    1,                          // NV_ONTASXOTA
 
 };
 

@@ -125,6 +125,7 @@ bool plotChoiceIsAvailable (PlotChoice pc)
     case PLOT_CH_SOTA:          // fallthru
     case PLOT_CH_AURORA:        // fallthru
     case PLOT_CH_WWFF:          // fallthru
+    case PLOT_CH_XOTA:          // fallthru
         return (true);
 
     case PLOT_CH_N:
@@ -168,7 +169,7 @@ bool paneComboOk (const uint32_t new_rotsets[PANE_N])
     static uint8_t himem_panes[] PROGMEM = {
         PLOT_CH_DXCLUSTER, PLOT_CH_TEMPERATURE, PLOT_CH_PRESSURE, PLOT_CH_HUMIDITY, PLOT_CH_DEWPOINT,
         PLOT_CH_CONTESTS, PLOT_CH_PSK, PLOT_CH_POTA, PLOT_CH_SOTA, PLOT_CH_ADIF,
-        PLOT_CH_WWFF
+        PLOT_CH_WWFF, PLOT_CH_XOTA
     };
     int n_used = 0;
     for (int i = 0; i < PANE_N; i++)
@@ -478,6 +479,11 @@ bool checkPlotTouch (const SCoord &s, PlotPane pp, TouchType tt)
             return (true);
         in_top = true;
         break;
+    case PLOT_CH_XOTA:
+        if (checkOnTheAirTouch (s, box, ONTA_XOTA))
+            return (true);
+        in_top = true;
+        break;
     case PLOT_CH_ADIF:
         if (checkADIFTouch (s, box))
             return (true);
@@ -570,7 +576,8 @@ void initPlotPanes()
 
     // NB. since NV_PANE0ROTSET repurposes a prior NV it might contain invalid bits, 0 all if find any
     if (plot_rotset[PANE_0] & ~((1<<PLOT_CH_DXCLUSTER) | (1<<PLOT_CH_CONTESTS) | (1<<PLOT_CH_PSK) |
-                               (1<<PLOT_CH_POTA) | (1<<PLOT_CH_SOTA) | (1<<PLOT_CH_WWFF))) {
+                               (1<<PLOT_CH_POTA) | (1<<PLOT_CH_SOTA) | (1<<PLOT_CH_WWFF) |
+                               (1<<PLOT_CH_XOTA))) {
         Serial.printf (_FX("PANE: Resetting bogus Pane 0 rot set: 0x%x\n"), plot_rotset[PANE_0]);
         plot_rotset[PANE_0] = 0;
         plot_ch[PANE_0] = PLOT_CH_NONE;

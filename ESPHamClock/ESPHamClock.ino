@@ -2260,7 +2260,7 @@ void drawDEFormatMenu()
     const int mi = 2;
     const int Mi = 8;
 
-    MenuItem mitems[14] = {
+    MenuItem mitems[15] = {
 
         // outer menu is whether to display the DE pane or use both DE+DX for a pane choice
         {MENU_1OFN, !SHOWING_PANE_0(), 1, mi, "DE format:"},
@@ -2316,6 +2316,12 @@ void drawDEFormatMenu()
     mitems[13] = {type, !!(plot_rotset[PANE_0] & (1<<PLOT_CH_WWFF)), 3, Mi, plot_names[PLOT_CH_WWFF]};
 
 
+    pp = findPaneForChoice (PLOT_CH_XOTA);
+    available = plotChoiceIsAvailable(PLOT_CH_XOTA) && (pp == PANE_NONE || pp == PANE_0);
+    type = available ? MENU_AL1OFN : MENU_IGNORE;
+    mitems[14] = {type, !!(plot_rotset[PANE_0] & (1<<PLOT_CH_XOTA)), 3, Mi, plot_names[PLOT_CH_XOTA]};
+
+
     // create a box for the menu
     SBox menu_b;
     menu_b.x = de_info_b.x + 4;
@@ -2367,6 +2373,8 @@ void drawDEFormatMenu()
                 new_rotset |= (1 << PLOT_CH_SOTA);
             if (mitems[13].set)
                 new_rotset |= (1 << PLOT_CH_WWFF);
+            if (mitems[14].set)
+                new_rotset |= (1 << PLOT_CH_XOTA);
 
             // paranoid
             if (new_rotset == 0)

@@ -862,7 +862,7 @@ static void drawMouseLoc()
     } else if (getClosestDXCluster (ll, &dxc_s, &dxc_ll) || getClosestOnTheAirSpot (ll, &dxc_s, &dxc_ll)
                         || getClosestADIFSpot (ll, &dxc_s, &dxc_ll)) {
 
-        // DX Cluster or POTA/SOTA/WWFF or ADIF spot
+        // DX Cluster or On The Air or ADIF spot
 
         // adjust for text 
         char buf[ML_MAXCHARS+1];
@@ -884,7 +884,8 @@ static void drawMouseLoc()
         tw = getTextWidth(buf);
         tft.setCursor (tx + (view_btn_b.w-tw)/2, ty += ML_LINEDY);
         tft.printf (buf);
-        snprintf (buf, sizeof(buf), "%.*s", 4, dxc_s.de_grid);
+        // N.B. On The Air spots have program name here, not a grid
+        snprintf (buf, sizeof(buf), "%.*s", isdigit(dxc_s.de_grid[2]) ? 4 : ML_MAXCHARS, dxc_s.de_grid);
         tw = getTextWidth(buf);
         tft.setCursor (tx + (view_btn_b.w-tw)/2, ty += ML_LINEDY);
         tft.printf (buf);
