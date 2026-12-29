@@ -528,6 +528,7 @@ typedef struct {
     int8_t pressure_chg;                // < = > 0
 } WXInfo;
 #define N_WXINFO_FIELDS 10
+#define WXPRESSURE_OK(wi) ((wi).pressure_hPa > 0)         // backend sends -999 if unknown
 
 
 // cursor distance to map point

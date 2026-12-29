@@ -770,11 +770,13 @@ static bool getWiFiDEDXInfo_helper (WiFiClient &client, char line[], size_t line
         snprintf (buf, sizeof(buf), _FX("%sWxTemp     %.1f %c\n"), prefix, x, useMetricUnits() ? 'C' : 'F');
         client.print(buf);
 
-        x = useMetricUnits() ? wip->pressure_hPa : wip->pressure_hPa/33.8639;
-        snprintf (buf, sizeof(buf), _FX("%sWxPressure %.2f %s %s\n"), prefix, x,
-            useMetricUnits() ? "hPa" : "inHg",
-            wip->pressure_chg < 0 ? _FX("falling") : (wip->pressure_chg > 0 ? _FX("rising") : _FX("steady")));
-        client.print(buf);
+        if (WXPRESSURE_OK(*wip)) {
+            x = useMetricUnits() ? wip->pressure_hPa : wip->pressure_hPa/33.8639;
+            snprintf (buf, sizeof(buf), _FX("%sWxPressure %.2f %s %s\n"), prefix, x,
+                useMetricUnits() ? "hPa" : "inHg",
+                wip->pressure_chg < 0 ? _FX("falling") : (wip->pressure_chg > 0 ? _FX("rising") : _FX("steady")));
+            client.print(buf);
+        }
 
         snprintf (buf, sizeof(buf), _FX("%sWxHumidity %.1f %%\n"), prefix, wip->humidity_percent);
         client.print(buf);
